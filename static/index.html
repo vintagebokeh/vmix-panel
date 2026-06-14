@@ -49,55 +49,62 @@
                     <div class="status-detail" id="vmixEndpoint">-</div>
                 </div>
                 <div class="status-card">
-                    <h3>🖥️ Pi3 Gateway</h3>
+                    <h3>🖥️ Pi Gateway</h3>
                     <div class="status-value online">Running</div>
                     <div class="status-detail" id="pi3Endpoint">Port 5050</div>
                 </div>
             </div>
 
-            <!-- Master Control Bar -->
+            <!-- Master Control Bar (grid: Transition | Special | Transport on top; Recording left below; Streaming right below) -->
             <div class="master-control">
-                <div class="control-group">
-                    <h4>🎯 Transition</h4>
-                    <div class="button-group">
-                        <button id="masterCut" class="btn-primary">✂️ CUT</button>
-                        <button id="masterFade" class="btn-primary">🌊 FADE</button>
+                <div class="left-controls">
+                    <div class="control-group">
+                        <h4>🎯 Transition</h4>
+                        <div class="button-group">
+                            <button id="masterCut" class="btn-primary">✂️ CUT</button>
+                            <button id="masterFade" class="btn-primary">🌊 FADE</button>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <h4>🎥 Recording</h4>
+                        <div class="button-group">
+                            <button id="recStart" class="btn-rec">⏺ START</button>
+                            <button id="recStop" class="btn-rec">⏹️ STOP</button>
+                            <button id="recToggle" class="btn-rec">🔄 TOGGLE</button>
+                        </div>
                     </div>
                 </div>
 
-                <div class="control-group">
-                    <h4>⚡ Special</h4>
-                    <div class="button-group">
-                        <button id="masterFtb" class="btn-primary">⬛ FTB</button>
-                        <button id="masterQuickPlay" class="btn-primary">▶️ QuickPlay</button>
+                <div class="center-controls">
+                    <div class="control-group">
+                        <h4>⚡ Special</h4>
+                        <div class="button-group">
+                            <button id="masterFtb" class="btn-primary">⬛ FTB</button>
+                            <button id="masterQuickPlay" class="btn-primary">▶️ QuickPlay</button>
+                        </div>
                     </div>
                 </div>
 
-                <div class="control-group">
-                    <h4>🎥 Recording</h4>
-                    <div class="button-group">
-                        <button id="recStart" class="btn-rec">⏺ START</button>
-                        <button id="recStop" class="btn-rec">⏹️ STOP</button>
-                        <button id="recToggle" class="btn-rec">🔄 TOGGLE</button>
+                <div class="right-controls">
+                    <div class="control-group transport-group">
+                        <h4>🎬 Transport (Program)</h4>
+                        <div class="button-group transport-buttons">
+                            <button id="transportPlay" class="btn-transport">▶️ PLAY</button>
+                            <button id="transportPause" class="btn-transport">⏸️ PAUSE</button>
+                            <button id="transportRestart" class="btn-transport">🔄 RESTART</button>
+                        </div>
                     </div>
-                </div>
 
-                <div class="control-group">
-                    <h4>📡 Streaming</h4>
-                    <div class="button-group">
-                        <button id="streamStart" class="btn-stream">🎥 START</button>
-                        <button id="streamStop" class="btn-stream">⏹️ STOP</button>
+                    <div class="control-group">
+                        <h4>📡 Streaming</h4>
+                        <div class="button-group">
+                            <button id="streamStart" class="btn-stream">🎥 START</button>
+                            <button id="streamStop" class="btn-stream">⏹️ STOP</button>
+                        </div>
                     </div>
                 </div>
-
-                <div class="control-group">
-                    <h4>🎬 Transport (Program)</h4>
-                    <div class="button-group">
-                        <button id="transportPlay" class="btn-transport">▶️ PLAY</button>
-                        <button id="transportPause" class="btn-transport">⏸️ PAUSE</button>
-                        <button id="transportRestart" class="btn-transport">🔄 RESTART</button>
-                    </div>
-                </div>
+            </div>
             </div>
         </div>
 
@@ -160,7 +167,7 @@
 
                 <!-- Gateway Settings -->
                 <div class="settings-card">
-                    <h3>🖥️ Pi3 Gateway</h3>
+                    <h3>🖥️ Pi Gateway</h3>
                     <div class="info-row"><span>Hostname:</span> <span id="settingsHostname">-</span></div>
                     <div class="info-row"><span>IP Address:</span> <span id="settingsPiIp">-</span></div>
                     <div class="info-row"><span>Web Port:</span> <span>5050</span></div>

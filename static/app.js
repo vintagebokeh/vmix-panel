@@ -77,6 +77,7 @@ function initMasterControls() {
     document.getElementById('reconnectBtn')?.addEventListener('click', async () => {
         await sendCommand('/api/vmix/reconnect', 'POST');
         showToast('Reconnecting...', 'info');
+        setTimeout(() => loadDetailedStatus(), 500);
     });
     
     document.getElementById('streamStart')?.addEventListener('click', () => {
@@ -399,7 +400,8 @@ function initWebSocket() {
         try {
             const data = JSON.parse(event.data);
             if (data.type === 'connection_status') {
-                updateConnectionUI(data.connected);
+                updateConnectionUI(data.connected, data.host, data.port);
+                loadDetailedStatus();
                 return;
             }
             
@@ -468,7 +470,11 @@ function initWebSocket() {
     };
 }
 
-function updateConnectionUI(connected) {
+function updateConnectionUI(connected, host, port) {
+    const settingsConnStatus = document.getElementById('settingsConnectionStatus');
+    const settingsVmixEndpoint = document.getElementById('settingsVmixEndpoint');
+    const endpointText = host && port ? `${host}:${port}` : '';
+
     if (connected) {
         if (statusDot) statusDot.className = 'status-dot online';
         if (statusTextSpan) statusTextSpan.textContent = 'Connected to vMix';
@@ -476,12 +482,26 @@ function updateConnectionUI(connected) {
             vmixStatusElement.textContent = 'Connected';
             vmixStatusElement.className = 'status-value online';
         }
+        if (settingsConnStatus) {
+            settingsConnStatus.textContent = 'Connected';
+            settingsConnStatus.style.color = '#00ff00';
+        }
+        if (settingsVmixEndpoint && endpointText) {
+            settingsVmixEndpoint.textContent = endpointText;
+        }
     } else {
         if (statusDot) statusDot.className = 'status-dot offline';
         if (statusTextSpan) statusTextSpan.textContent = 'Disconnected';
         if (vmixStatusElement) {
             vmixStatusElement.textContent = 'Disconnected';
             vmixStatusElement.className = 'status-value offline';
+        }
+        if (settingsConnStatus) {
+            settingsConnStatus.textContent = 'Disconnected';
+            settingsConnStatus.style.color = '#ff4444';
+        }
+        if (settingsVmixEndpoint && endpointText) {
+            settingsVmixEndpoint.textContent = endpointText;
         }
         if (pgmElement) pgmElement.textContent = '-';
         if (pvwElement) pvwElement.textContent = '-';

@@ -68,14 +68,18 @@ class VMixClient:
     def disconnect(self):
         """Close TCP connection"""
         self._stop_heartbeat.set()
-        if self._heartbeat_thread:
+        if self._heartbeat_thread and self._heartbeat_thread is not threading.current_thread():
             self._heartbeat_thread.join(timeout=2)
         
         with self._lock:
             if self.socket:
                 try:
+                    self.socket.shutdown(socket.SHUT_RDWR)
+                except Exception:
+                    pass
+                try:
                     self.socket.close()
-                except:
+                except Exception:
                     pass
                 self.socket = None
         self.connected = False
@@ -163,7 +167,8 @@ class VMixClient:
         except Exception as e:
             logger.error(f"Error requesting status: {e}")
             self.connected = False
-            self.connect()  # <--- เพิ่ม reconnect ทันที    
+            # do not reconnect here immediately from a status request thread;
+            # heartbeat or caller can re-establish later to avoid thread re-entry
         return self._status_cache
 
     def _parse_status(self, xml_data: str) -> Dict[str, Any]:
@@ -216,16 +221,56 @@ class VMixClient:
 
     def _send_heartbeat(self):
         """Send heartbeat"""
-        if self.connected:
+        if not self.connected:
+            return
+
+        try:
+            with self._lock:
+                if not self.socket:
+                    raise OSError("no socket")
+
+                # send a short heartbeat
+                try:
+                    self.socket.send(b'\r\n')
+                except (BrokenPipeError, OSError) as e:
+                    raise
+
+                # quickly check if the peer closed the connection
+                try:
+                    import select
+                    r, _, _ = select.select([self.socket], [], [], 0)
+                    if r:
+                        data = self.socket.recv(1024)
+                        if data == b'':
+                            # remote closed
+                            raise OSError('remote closed')
+                except Exception:
+                    # Non-fatal: we'll treat as closed below
+                    raise
+
+        except (socket.error, BrokenPipeError, OSError) as e:
+            logger.warning(f"Heartbeat detected disconnect: {e}")
+            self.connected = False
             try:
                 with self._lock:
                     if self.socket:
-                        self.socket.send(b'\r\n')
-            except (socket.error, BrokenPipeError, OSError) as e:
-                logger.warning(f"Heartbeat failed: {e}")
-                self.connected = False
-                if self.on_status_change:
+                        try:
+                            self.socket.shutdown(socket.SHUT_RDWR)
+                        except Exception:
+                            pass
+                        try:
+                            self.socket.close()
+                        except Exception:
+                            pass
+                        self.socket = None
+            except Exception:
+                pass
+
+            if self.on_status_change:
+                try:
                     self.on_status_change(False, self.host, self.port)
+                except Exception:
+                    pass
 
     def _start_heartbeat(self):
         """Start heartbeat thread"""

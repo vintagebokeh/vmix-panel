@@ -1,10 +1,11 @@
 """
 vMix Control Gateway - FastAPI Backend (Version 2.0 Stable Architecture)
-Runs on Raspberry Pi 3, port 5050
+Runs on Raspberry Pi (tested on Pi5), port 5050
 """
 
 import json
 import logging
+import asyncio
 from pathlib import Path
 from contextlib import asynccontextmanager
 from typing import Dict, Any, Optional
@@ -27,7 +28,7 @@ CONFIG_PATH = Path(__file__).parent / "config.json"
 config: Dict[str, Any] = {}
 vmix_client: Optional[VMixClient] = None
 websocket_connections = []
-
+event_loop = None
 
 class VMixSettings(BaseModel):
     ip: str
@@ -85,21 +86,35 @@ def save_config():
 def on_vmix_status_change(connected: bool, host: str, port: int):
     """Callback when vMix connection status changes"""
     logger.info(f"vMix status changed: {'Connected' if connected else 'Disconnected'} to {host}:{port}")
-    
-    # Notify all WebSocket clients
-    import asyncio
+
+    # Notify all WebSocket clients (safe from VMixClient threads)
+    global event_loop
     for ws in websocket_connections[:]:
         try:
-            asyncio.create_task(ws.send_json({
-                "type": "connection_status",
-                "connected": connected,
-                "host": host,
-                "port": port
-            }))
-        except:
+            if event_loop:
+                fut = asyncio.run_coroutine_threadsafe(
+                    ws.send_json({
+                        "type": "connection_status",
+                        "connected": connected,
+                        "host": host,
+                        "port": port
+                    }),
+                    event_loop
+                )
+                try:
+                    fut.result(timeout=0.5)
+                except Exception:
+                    pass
+            else:
+                asyncio.create_task(ws.send_json({
+                    "type": "connection_status",
+                    "connected": connected,
+                    "host": host,
+                    "port": port
+                }))
+        except Exception:
             if ws in websocket_connections:
                 websocket_connections.remove(ws)
-
 
 # แก้ไขฟังก์ชันนี้ใน app.py เพื่อส่งกระจายสัญญานปุ่มกดให้สมบูรณ์ครับ
 async def broadcast_smc_midi_to_frontend(payload: dict):
@@ -153,13 +168,15 @@ def init_vmix_client():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Application lifespan manager"""
+    global event_loop
+    event_loop = asyncio.get_running_loop()
     load_config()
     init_vmix_client()
     logger.info(f"vMix Control Gateway started on port {config['web_port']}")
     yield
     if vmix_client:
         vmix_client.disconnect()
+    event_loop = None
 
 
 app = FastAPI(title="vMix Control Gateway", lifespan=lifespan)
@@ -218,6 +235,19 @@ async def test_connection():
         "host": config["vmix_ip"],
         "port": config["vmix_port"],
         "message": "Connected successfully" if success else "Connection failed"
+    }
+
+
+@app.post("/api/vmix/reconnect")
+async def api_reconnect():
+    """Force reconnect to vMix"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.connect()
+    return {
+        "status": "ok" if success else "error",
+        "connected": success,
+        "message": "Reconnected successfully" if success else "Reconnect failed"
     }
 
 
@@ -534,6 +564,49 @@ async def receive_internal_smc_midi(data: SMCMidiData):
     
     # รีบสะบัดบิตตอบกลับ 200 OK ให้สายยิงทันทีภายในเวลา 0.001 วินาที เพื่อล้างคอขวด
     return {"status": "queued"}
+
+
+# ============ Debug / Test Endpoints ============
+@app.post("/api/internals/simulate-disconnect")
+async def simulate_disconnect():
+    """Force disconnect the VMix client for testing purposes"""
+    if vmix_client:
+        try:
+            vmix_client.disconnect()
+            return {"status": "ok", "message": "simulated disconnect"}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+    return {"status": "error", "message": "vmix client not initialized"}
+
+
+@app.post("/api/internals/simulate-connect")
+async def simulate_connect():
+    """Force connect the VMix client for testing purposes"""
+    if vmix_client:
+        try:
+            success = vmix_client.connect()
+            return {"status": "ok", "connected": success}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+    return {"status": "error", "message": "vmix client not initialized"}
+
+
+@app.get("/api/internals/connection-info")
+async def connection_info():
+    """Return internal vmix_client connection/debug info"""
+    info = {"vmix_client_initialized": vmix_client is not None}
+    if not vmix_client:
+        return info
+
+    sock = getattr(vmix_client, 'socket', None)
+    info.update({
+        "connected": getattr(vmix_client, 'connected', False),
+        "socket_present": bool(sock),
+        "socket_fileno": sock.fileno() if sock else None,
+        "heartbeat_interval": getattr(vmix_client, 'heartbeat_interval', None),
+        "last_xml_present": bool(getattr(vmix_client, '_last_xml_root', None))
+    })
+    return info
 
 # ============ Entry Point ============
 

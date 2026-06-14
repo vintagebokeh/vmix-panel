@@ -1,0 +1,859 @@
+/* style.css - Updated */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0a0a0a;
+    color: #e0e0e0;
+    padding: 20px;
+}
+
+.app-container {
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+/* Header */
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #333;
+}
+
+header h1 {
+    font-size: 1.5rem;
+    color: #00aaff;
+}
+
+.connection-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #1a1a1a;
+    padding: 8px 15px;
+    border-radius: 20px;
+}
+
+.status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #888;
+}
+
+.status-dot.online {
+    background: #00ff00;
+    box-shadow: 0 0 5px #00ff00;
+}
+
+.status-dot.offline {
+    background: #ff0000;
+}
+
+/* Tabs */
+.tabs {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 25px;
+    border-bottom: 1px solid #333;
+}
+
+.tab-btn {
+    background: #1a1a1a;
+    border: none;
+    color: #888;
+    padding: 12px 24px;
+    font-size: 1rem;
+    cursor: pointer;
+    border-radius: 8px 8px 0 0;
+    transition: all 0.2s;
+}
+
+.tab-btn:hover {
+    background: #2a2a2a;
+    color: #ccc;
+}
+
+.tab-btn.active {
+    background: #00aaff;
+    color: white;
+}
+
+.tab-content {
+    display: none;
+    animation: fadeIn 0.3s;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Program/Preview */
+.program-preview {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.program-box, .preview-box {
+    background: #1a1a1a;
+    padding: 20px;
+    border-radius: 12px;
+    text-align: center;
+}
+
+.program-box {
+    border-top: 4px solid #ff0000;
+}
+
+.preview-box {
+    border-top: 4px solid #00ff00;
+}
+
+.program-box h4, .preview-box h4 {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    color: #888;
+    margin-bottom: 10px;
+}
+
+.input-name {
+    font-size: 1.5rem;
+    font-weight: bold;
+}
+
+/* Status Grid */
+.status-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.status-card {
+    background: #1a1a1a;
+    padding: 15px;
+    border-radius: 12px;
+    border-left: 4px solid #00aaff;
+}
+
+.status-card h3 {
+    font-size: 0.8rem;
+    color: #aaa;
+    margin-bottom: 8px;
+}
+
+.status-value {
+    font-size: 1.3rem;
+    font-weight: bold;
+}
+
+.status-value.online {
+    color: #00ff00;
+}
+
+.status-value.offline {
+    color: #ff4444;
+}
+
+.status-detail {
+    font-size: 0.8rem;
+    color: #888;
+    margin-top: 5px;
+}
+
+/* Master Control */
+.master-control {
+    background: #121212;
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.control-group {
+    margin-bottom: 20px;
+}
+
+.control-group h4 {
+    color: #00aaff;
+    font-size: 0.85rem;
+    margin-bottom: 10px;
+}
+
+.button-group {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.btn-primary, .btn-rec, .btn-stream {
+    padding: 10px 20px;
+    font-size: 0.9rem;
+    font-weight: bold;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-transport:hover {
+    background: #3a3a3a;
+    transform: scale(1.02);
+}
+
+/* ปรับขนาดปุ่ม Program Transport ให้เท่ากับปุ่มอื่น */
+.btn-transport {
+    background: #2a2a2a;
+    color: #e0e0e0;
+    padding: 10px 20px;
+    font-size: 0.9rem;
+    font-weight: bold;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    min-width: 80px;  /* เพิ่มความกว้างขั้นต่ำ */
+}
+
+
+.btn-primary {
+    background: #00aaff;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #0088cc;
+    transform: scale(1.02);
+}
+
+.btn-rec {
+    background: #ff4444;
+    color: white;
+}
+
+.btn-rec:hover {
+    background: #cc0000;
+}
+
+.btn-transport {
+    background: #2a2a2a;
+    color: #e0e0e0;
+}
+
+.btn-transport:hover {
+    background: #3a3a3a;
+}
+
+.btn-stream {
+    background: #333;
+    color: #888;
+    cursor: not-allowed;
+}
+
+/* Input Grid */
+.input-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: flex-start;
+    align-items: stretch;
+    padding: 8px;
+}
+
+/* Input Card */
+.input-card-big {
+    width: 340px;
+    flex-shrink: 0;
+    background: #1e1e1e;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: all 0.2s;
+    border: 1px solid #333;
+}
+
+.input-card {
+    width: 270px;  /* จาก 340px */
+    flex-shrink: 0;
+    background: #1e1e1e;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: all 0.2s;
+    border: 1px solid #333;
+}
+
+.input-card.pgm {
+    border: 2px solid #ff0000;
+}
+
+.input-card.pvw {
+    border: 2px solid #00ff00;
+}
+
+@media (max-width: 1200px) {
+    .input-card { width: 320px; }
+}
+@media (max-width: 900px) {
+    .input-card { width: 300px; }
+}
+@media (max-width: 600px) {
+    .input-card { width: calc(100% - 32px); }
+}
+
+/* Card Header */
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px;
+    background: #2a2a2a;
+    border-bottom: 1px solid #444;
+}
+
+.input-number {
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: #00aaff;
+}
+
+.input-title {
+    font-size: 0.85rem;
+    flex: 1;
+    margin-left: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.status-badge {
+    font-size: 0.7rem;
+    padding: 2px 6px;
+    border-radius: 10px;
+}
+
+.status-badge.pgm {
+    background: #ff0000;
+    color: white;
+}
+
+.status-badge.pvw {
+    background: #00ff00;
+    color: black;
+}
+
+.btn-close {
+    background: none;
+    border: none;
+    color: #888;
+    cursor: pointer;
+    font-size: 1rem;
+}
+
+.btn-close:hover {
+    color: #ff4444;
+}
+
+/* Placeholder */
+.video-placeholder {
+    background: linear-gradient(135deg, #111 0%, #1a1a1a 100%);
+    height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 8px;
+    border-radius: 8px;
+    color: #555;
+    font-size: 1rem;
+}
+
+/* Card Rows */
+.card-row {
+    padding: 6px 10px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    border-top: 1px solid #333;
+}
+
+.card-row button {
+    flex: 1;
+    min-width: 60px;
+    padding: 6px;
+    font-size: 0.7rem;
+    background: #2a2a2a;
+    color: #e0e0e0;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.card-row button:hover {
+    background: #3a3a3a;
+    transform: scale(1.02);
+}
+
+.card-row button.active {
+    background: #00aaff;
+    color: white;
+}
+
+.card-row button.muted {
+    background: #ff4444;
+    color: white;
+}
+
+/* Status Indicators */
+.loop-indicator, .state-indicator, .audio-indicator {
+    font-size: 0.7rem;
+    padding: 2px 6px;
+    border-radius: 10px;
+    margin-left: 5px;
+}
+
+.loop-indicator.active {
+    background: #00aaff;
+    color: white;
+}
+
+.state-indicator.playing {
+    background: #00ff00;
+    color: black;
+}
+
+.state-indicator.paused {
+    background: #ffaa00;
+    color: black;
+}
+
+.audio-indicator.muted {
+    background: #ff4444;
+    color: white;
+}
+
+/* Settings Grid */
+.settings-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.settings-card {
+    background: #1a1a1a;
+    padding: 20px;
+    border-radius: 12px;
+}
+
+.settings-card h3 {
+    color: #00aaff;
+    margin-bottom: 20px;
+    font-size: 1.1rem;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    color: #aaa;
+}
+
+.form-group input[type="text"],
+.form-group input[type="number"] {
+    width: 100%;
+    max-width: 300px;
+    padding: 10px;
+    background: #0a0a0a;
+    border: 1px solid #333;
+    color: white;
+    border-radius: 8px;
+}
+
+.btn-secondary {
+    background: #333;
+    color: white;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.btn-secondary:hover {
+    background: #444;
+}
+
+.info-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid #222;
+}
+
+.loading {
+    text-align: center;
+    padding: 40px;
+    color: #888;
+}
+
+/* Toast */
+#toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    padding: 12px 20px;
+    border-radius: 8px;
+    color: white;
+    font-size: 0.9rem;
+    z-index: 1000;
+    display: none;
+}
+
+/* Status Badge */
+.status-badge.pgm {
+    background: #ff0000;
+    color: white;
+}
+
+.status-badge.pvw {
+    background: #00ff00;
+    color: black;
+}
+
+.status-badge.que {
+    background: #ff8800;
+    color: black;
+}
+
+.status-badge.idle {
+    background: #555;
+    color: white;
+}
+
+/* Input Card Border */
+.input-card.pgm {
+    border: 1px solid #ff0000;
+}
+
+.input-card.pvw {
+    border: 1px solid #00ff00;
+}
+
+.input-card.que {
+    border: 1px solid #ff8800;
+    background: #2a1a0a;
+}
+
+/* Audio Button States - Force with !important */
+.btn-audio.active {
+    background: #00aa00 !important;
+    color: white !important;
+    border: none !important;
+}
+
+.btn-audio.muted {
+    background: #333 !important;
+    color: white !important;
+    border: none !important;
+}
+
+.btn-audio.no-audio {
+    background: #333 !important;
+    color: #888 !important;
+    cursor: not-allowed !important;
+    opacity: 0.6 !important;
+}
+
+/* Overlay badge */
+.overlay-badge {
+    background: #ff8800;
+    color: black;
+    padding: 2px 6px;
+    border-radius: 10px;
+    font-size: 0.7rem;
+    margin-left: 8px;
+}
+
+/* ปุ่ม OV active (แสดงว่า Input นี้กำลังแสดงบน Overlay นี้) */
+.btn-ov1.active, .btn-ov2.active, .btn-ov3.active, .btn-ov4.active {
+    background: #ff8800 !important;
+    color: black !important;
+    font-weight: bold;
+    box-shadow: 0 0 5px #ff8800;
+}
+
+/* ============ Disabled State for Master Controls ============ */
+.master-control button:disabled {
+    opacity: 0.5 !important;
+    cursor: not-allowed !important;
+    transform: none !important;
+    pointer-events: none;
+}
+
+/* ============ Disconnected State in Input Grid ============ */
+.input-grid .disconnected-message {
+    text-align: center;
+    padding: 60px 20px;
+    background: #1a1a1a;
+    border-radius: 12px;
+    border-left: 4px solid #ff4444;
+    width: 100%;
+}
+
+.input-grid .disconnected-message .icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    display: block;
+}
+
+.input-grid .disconnected-message h3 {
+    color: #ff4444;
+    margin-bottom: 8px;
+    font-size: 1.2rem;
+}
+
+.input-grid .disconnected-message p {
+    color: #888;
+    font-size: 0.85rem;
+}
+
+/* ============ Loading State in Input Grid ============ */
+.input-grid .loading-message {
+    text-align: center;
+    padding: 60px 20px;
+    background: #1a1a1a;
+    border-radius: 12px;
+    width: 100%;
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+.input-grid .loading-message .icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    display: block;
+    animation: spin 1s linear infinite;
+}
+
+.input-grid .loading-message p {
+    color: #00aaff;
+    font-size: 0.9rem;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+}
+
+/* ============ Card Disabled Style (เมื่อ vMix Disconnect) ============ */
+.input-card.disabled {
+    opacity: 0.4;
+    filter: grayscale(0.5);
+    pointer-events: none;
+}
+
+/* ============ Refresh Button for Manual Reload ============ */
+.btn-refresh {
+    background: #00aaff;
+    color: white;
+    padding: 8px 16px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-bottom: 16px;
+    font-size: 0.85rem;
+}
+
+.btn-refresh:hover {
+    background: #0088cc;
+    transform: scale(1.02);
+}
+
+.btn-refresh:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* ============ RESPONSIVE FOR 3.5" 480x320 ============ */
+@media (max-width: 480px) {
+    body {
+        padding: 5px !important;
+        overflow-x: hidden !important;
+    }
+    .app-container {
+        max-width: 100% !important;
+        padding: 0 !important;
+    }
+    .tabs {
+        flex-wrap: wrap !important;
+        gap: 2px !important;
+    }
+    .tab-btn {
+        padding: 5px 8px !important;
+        font-size: 0.7rem !important;
+    }
+    .program-preview {
+        grid-template-columns: 1fr !important;
+        gap: 8px !important;
+    }
+    .program-box, .preview-box {
+        padding: 8px !important;
+    }
+    .input-name {
+        font-size: 0.9rem !important;
+    }
+    .status-grid {
+        grid-template-columns: 1fr !important;
+        gap: 8px !important;
+    }
+    .master-control {
+        padding: 10px !important;
+    }
+    .control-group {
+        margin-bottom: 10px !important;
+    }
+    .control-group h4 {
+        font-size: 0.7rem !important;
+    }
+    .button-group {
+        flex-wrap: wrap !important;
+        gap: 5px !important;
+    }
+    .btn-primary, .btn-rec, .btn-transport {
+        padding: 5px 8px !important;
+        font-size: 0.65rem !important;
+    }
+    .input-card {
+        width: 100% !important;
+        margin: 5px 0 !important;
+    }
+    .card-header {
+        padding: 6px !important;
+    }
+    .input-number {
+        font-size: 0.8rem !important;
+    }
+    .input-title {
+        font-size: 0.6rem !important;
+    }
+    .card-row {
+        padding: 4px 6px !important;
+        gap: 4px !important;
+    }
+    .card-row button {
+        padding: 4px !important;
+        font-size: 0.55rem !important;
+        min-width: 50px !important;
+    }
+    .video-placeholder {
+        height: 35px !important;
+        font-size: 0.6rem !important;
+        margin: 5px !important;
+    }
+}
+
+/* ======================================================== */
+/* 🎛️ SMC MIXER PHYSICAL LAYOUT (สำหรับหน้าจอ 3.5 นิ้วและจอคอม) */
+/* ======================================================== */
+
+/* กล่องใหญ่ครอบโครงสร้างแผงมิกเซอร์ทั้งหมด */
+.smc-mixer-surface {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr); /* แบ่งสล็อตแนวตั้ง 8 ช่องเท่ากัน */
+    gap: 4px;
+    background: #151515;
+    padding: 8px;
+    border-radius: 12px;
+    border: 2px solid #333;
+    overflow-x: hidden;
+}
+
+/* บล็อกแชนเนลแต่ละช่อง (กว้างช่องละประมาณ 55-60px บนจอ 3.5") */
+.mixer-channel {
+    background: #1e1e1e;
+    border-radius: 8px;
+    padding: 6px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border: 1px solid #252525;
+}
+
+/* ปุ่มหมุน Knob ด้านบนสุด */
+.smc-knob-dial {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #333 30%, #222 70%);
+    border: 2px dashed #00aaff; /* เส้นประแสดงตำแหน่งวอลลุ่ม */
+    margin-bottom: 8px;
+    transition: transform 0.1s linear;
+}
+
+/* รางสไลเดอร์ Fader ทรงสูง */
+.smc-fader-track {
+    width: 8px;
+    height: 120px; /* ความสูงพอดีกับระนาบสายตาจอ 3.5" */
+    background: #0a0a0a;
+    border-radius: 4px;
+    position: relative;
+    margin: 10px 0;
+    border: 1px solid #333;
+}
+
+/* ตัวจับ Fader ที่จะวิ่งขึ้นลงตามสัญญาณ MIDI */
+.smc-fader-handle {
+    width: 24px;
+    height: 14px;
+    background: #e0e0e0;
+    border-radius: 3px;
+    border-top: 2px solid #ff0000; /* ขีดแดงตรงกลางสไลเดอร์แบบของจริง */
+    position: absolute;
+    left: -8px;
+    bottom: 0%; /* ขา JavaScript จะมาปรับตรงนี้จาก 0% ถึง 100% */
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+}
+
+/* บล็อกรวมกลุ่มปุ่มกด M, S, R ประจำช่อง */
+.smc-btn-pad {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    padding: 0 4px;
+}
+
+.smc-pad {
+    width: 100%;
+    padding: 2px 0;
+    font-size: 0.65rem;
+    font-weight: bold;
+    background: #2a2a2a;
+    color: #888;
+    border: 1px solid #444;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+/* สถานะเมื่อกดปุ่มติดไฟเลียนแบบฮาร์ดแวร์จริง */
+.smc-pad.mute-active { background: #ff4444 !important; color: white !important; }
+.smc-pad.solo-active { background: #ffaa00 !important; color: black !important; }
+.smc-pad.rec-active  { background: #00ff00 !important; color: black !important; }

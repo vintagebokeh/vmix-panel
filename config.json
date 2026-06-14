@@ -1,0 +1,9 @@
+{
+  "vmix_ip": "192.168.1.30",
+  "vmix_port": 8099,
+  "web_port": 5050,
+  "heartbeat_interval": 2,
+  "auto_reconnect": true,
+  "connection_timeout": 5,
+  "mock_mode": false
+}

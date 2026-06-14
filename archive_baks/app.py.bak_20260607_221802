@@ -1,0 +1,556 @@
+"""
+vMix Control Gateway - FastAPI Backend
+Runs on Raspberry Pi 3, port 5050
+"""
+
+import json
+import logging
+from pathlib import Path
+from contextlib import asynccontextmanager
+from typing import Dict, Any, Optional
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
+
+from vmix_client import VMixClient
+
+# Logging setup
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# Config file path
+CONFIG_PATH = Path(__file__).parent / "config.json"
+
+# Global variables
+config: Dict[str, Any] = {}
+vmix_client: Optional[VMixClient] = None
+websocket_connections = []
+
+
+class VMixSettings(BaseModel):
+    ip: str
+    port: int
+    heartbeat_interval: int = 2
+    auto_reconnect: bool = True
+
+
+class VolumeControl(BaseModel):
+    input_id: int
+    volume: int
+
+
+def load_config():
+    """Load configuration from JSON file"""
+    global config
+    if CONFIG_PATH.exists():
+        with open(CONFIG_PATH, "r") as f:
+            config = json.load(f)
+    else:
+        # Default config
+        config = {
+            "vmix_ip": "192.168.1.30",
+            "vmix_port": 8089,
+            "web_port": 5050,
+            "heartbeat_interval": 2,
+            "auto_reconnect": True,
+            "connection_timeout": 5,
+            "mock_mode": False
+        }
+        save_config()
+    return config
+
+
+def save_config():
+    """Save configuration to JSON file"""
+    with open(CONFIG_PATH, "w") as f:
+        json.dump(config, f, indent=2)
+    logger.info("Config saved")
+
+
+def on_vmix_status_change(connected: bool, host: str, port: int):
+    """Callback when vMix connection status changes"""
+    logger.info(f"vMix status changed: {'Connected' if connected else 'Disconnected'} to {host}:{port}")
+    
+    # Notify all WebSocket clients
+    import asyncio
+    for ws in websocket_connections[:]:
+        try:
+            asyncio.create_task(ws.send_json({
+                "type": "connection_status",
+                "connected": connected,
+                "host": host,
+                "port": port
+            }))
+        except:
+            websocket_connections.remove(ws)
+
+
+def init_vmix_client():
+    """Initialize or reinitialize vMix client with current config"""
+    global vmix_client
+    if vmix_client:
+        vmix_client.disconnect()
+    
+    vmix_client = VMixClient(
+        host=config["vmix_ip"],
+        port=config["vmix_port"],
+        on_status_change=on_vmix_status_change
+    )
+    
+    # Auto-connect if enabled
+    if config.get("auto_reconnect", True):
+        vmix_client.connect()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan manager"""
+    # Startup
+    load_config()
+    init_vmix_client()
+    logger.info(f"vMix Control Gateway started on port {config['web_port']}")
+    yield
+    # Shutdown
+    if vmix_client:
+        vmix_client.disconnect()
+
+
+# Create FastAPI app
+app = FastAPI(title="vMix Control Gateway", lifespan=lifespan)
+
+# Mount static files
+static_path = Path(__file__).parent / "static"
+if static_path.exists():
+    app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
+
+
+# ============ API Endpoints ============
+
+# ============ Transport Controls ============
+@app.post("/api/vmix/transport/play")
+async def api_transport_play():
+    """Play"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.play()
+    if success:
+        return {"status": "ok", "success": True}
+    else:
+        raise HTTPException(status_code=500, detail="Play command failed")
+
+@app.post("/api/vmix/transport/pause")
+async def api_transport_pause():
+    """Pause"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.pause()
+    return {"status": "ok", "success": success}
+
+@app.post("/api/vmix/transport/stop")
+async def api_transport_stop():
+    """Stop"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.stop()
+    return {"status": "ok", "success": success}
+    
+# ============ FTB Controls ============
+@app.post("/api/vmix/ftb/toggle")
+async def api_ftb_toggle():
+    """Toggle Fade to Black"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.ftb_toggle()
+    if success:
+        return {"status": "ok", "command": "ftb_toggle", "success": True}
+    else:
+        raise HTTPException(status_code=500, detail="FTB command failed")
+
+@app.post("/api/vmix/ftb/on")
+async def api_ftb_on():
+    """Fade to Black ON"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.ftb_on()
+    return {"status": "ok", "success": success}
+
+@app.post("/api/vmix/ftb/off")
+async def api_ftb_off():
+    """Fade to Black OFF"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.ftb_off()
+    return {"status": "ok", "success": success}
+    
+@app.get("/", response_class=HTMLResponse)
+async def root():
+    """Serve main HTML page"""
+    index_path = static_path / "index.html"
+    if index_path.exists():
+        with open(index_path, "r") as f:
+            return HTMLResponse(content=f.read())
+    return HTMLResponse(content="<h1>vMix Control Gateway</h1><p>Static files not found</p>")
+
+
+@app.get("/api/config")
+async def get_config():
+    """Get current configuration"""
+    return {
+        "vmix_ip": config["vmix_ip"],
+        "vmix_port": config["vmix_port"],
+        "heartbeat_interval": config.get("heartbeat_interval", 2),
+        "auto_reconnect": config.get("auto_reconnect", True),
+        "web_port": config["web_port"],
+        "connected": vmix_client.connected if vmix_client else False
+    }
+
+
+@app.post("/api/config")
+async def update_config(settings: VMixSettings):
+    """Update configuration"""
+    global config
+    config["vmix_ip"] = settings.ip
+    config["vmix_port"] = settings.port
+    config["heartbeat_interval"] = settings.heartbeat_interval
+    config["auto_reconnect"] = settings.auto_reconnect
+    save_config()
+    
+    # Reconnect with new settings
+    init_vmix_client()
+    
+    return {"status": "ok", "message": "Config updated, reconnecting..."}
+
+
+@app.post("/api/test-connection")
+async def test_connection():
+    """Test connection to vMix"""
+    if not vmix_client:
+        return {"connected": False, "message": "Client not initialized"}
+    
+    success = vmix_client.connect()
+    return {
+        "connected": success,
+        "host": config["vmix_ip"],
+        "port": config["vmix_port"],
+        "message": "Connected successfully" if success else "Connection failed"
+    }
+
+
+@app.post("/api/vmix/cut")
+async def api_cut():
+    """Send CUT command"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.cut()
+    return {"status": "ok", "command": "cut", "success": success}
+
+@app.post("/api/vmix/ftb/on")
+async def api_ftb_on():
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.ftb_on()
+    return {"status": "ok", "success": success}
+
+@app.post("/api/vmix/ftb/off")
+async def api_ftb_off():
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.ftb_off()
+    return {"status": "ok", "success": success}
+
+@app.post("/api/vmix/transition/{effect}")
+async def api_transition(effect: str):
+    """Send transition command"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.transition(effect)
+    return {"status": "ok", "command": f"transition/{effect}", "success": success}
+
+@app.post("/api/vmix/quickplay")
+async def api_quickplay():
+    """Quick Play - Play media in Preview"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.quickplay()
+    if success:
+        return {"status": "ok", "command": "quickplay", "success": True}
+    else:
+        raise HTTPException(status_code=500, detail="QuickPlay command failed")
+
+@app.post("/api/vmix/overlay/{num}/{action}")
+async def api_overlay(num: int, action: str):
+    """Control overlay (on/off)"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    
+    if action == "on":
+        success = vmix_client.overlay_on(num)
+    elif action == "off":
+        success = vmix_client.overlay_off(num)
+    else:
+        raise HTTPException(status_code=400, detail="Action must be 'on' or 'off'")
+    
+    return {"status": "ok", "command": f"overlay/{num}/{action}", "success": success}
+
+
+@app.post("/api/vmix/recording/{action}")
+async def api_recording(action: str):
+    """Control recording (start/stop/toggle)"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    
+    if action == "start":
+        success = vmix_client.recording_start()
+    elif action == "stop":
+        success = vmix_client.recording_stop()
+    elif action == "toggle":
+        success = vmix_client.recording_toggle()
+    else:
+        raise HTTPException(status_code=400, detail="Action must be 'start', 'stop', or 'toggle'")
+    
+    return {"status": "ok", "command": f"recording/{action}", "success": success}
+
+
+@app.post("/api/vmix/volume")
+async def api_volume(volume_data: VolumeControl):
+    """Set input volume"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.set_volume(volume_data.input_id, volume_data.volume)
+    return {"status": "ok", "command": "set_volume", "success": success}
+
+
+@app.post("/api/vmix/mute/{input_id}")
+async def api_mute(input_id: int):
+    """Mute input"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.mute(input_id)
+    return {"status": "ok", "command": f"mute/{input_id}", "success": success}
+
+
+@app.post("/api/vmix/unmute/{input_id}")
+async def api_unmute(input_id: int):
+    """Unmute input"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.unmute(input_id)
+    return {"status": "ok", "command": f"unmute/{input_id}", "success": success}
+
+
+@app.post("/api/vmix/transport/{action}")
+async def api_transport(action: str):
+    """Transport controls (play/pause/stop)"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    
+    if action == "play":
+        success = vmix_client.play()
+    elif action == "pause":
+        success = vmix_client.pause()
+    elif action == "stop":
+        success = vmix_client.stop()
+    else:
+        raise HTTPException(status_code=400, detail="Action must be 'play', 'pause', or 'stop'")
+    
+    return {"status": "ok", "command": f"transport/{action}", "success": success}
+
+
+@app.get("/api/status")
+async def get_status():
+    """Get current vMix status"""
+    if not vmix_client:
+        return {"connected": False}
+    
+    return {
+        "connected": vmix_client.connected,
+        "host": config["vmix_ip"],
+        "port": config["vmix_port"]
+    }
+
+
+# ============ WebSocket ============
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    """WebSocket endpoint for real-time updates"""
+    await websocket.accept()
+    websocket_connections.append(websocket)
+    
+    # Send initial status
+    await websocket.send_json({
+        "type": "connection_status",
+        "connected": vmix_client.connected if vmix_client else False,
+        "host": config["vmix_ip"],
+        "port": config["vmix_port"]
+    })
+    
+    try:
+        while True:
+            # Receive messages from client
+            data = await websocket.receive_text()
+            logger.debug(f"WebSocket received: {data}")
+            
+            # Echo for now (for heartbeat/ping)
+            await websocket.send_json({"type": "pong"})
+            
+    except WebSocketDisconnect:
+        websocket_connections.remove(websocket)
+        logger.info("WebSocket client disconnected")
+    except Exception as e:
+        logger.error(f"WebSocket error: {e}")
+        if websocket in websocket_connections:
+            websocket_connections.remove(websocket)
+
+@app.get("/api/status/detailed")
+async def get_detailed_status():
+    """Get detailed vMix status including inputs and overlays"""
+    if not vmix_client:
+        return {"connected": False, "error": "Client not initialized"}
+    
+    try:
+        status = vmix_client.request_status()
+        
+        # Parse overlay status from XML (ถ้ามี)
+        overlays = {}
+        if hasattr(vmix_client, '_last_xml_root'):
+            root = vmix_client._last_xml_root
+            for ov in root.findall('.//overlay'):
+                num = ov.get('number', '')
+                input_on = ov.get('input', '')
+                if input_on and input_on != '0':
+                    overlays[num] = input_on
+        
+        return {
+            "connected": vmix_client.connected if hasattr(vmix_client, 'connected') else False,
+            "vmix_ip": config.get("vmix_ip", ""),
+            "vmix_port": config.get("vmix_port", 8099),
+            "program": status.get('program', ''),
+            "program_number": status.get('program_number', ''),
+            "preview": status.get('preview', ''),
+            "preview_number": status.get('preview_number', ''),
+            "recording": status.get('recording', False),
+            "ftb": status.get('ftb', False),
+            "inputs": status.get('inputs', []),
+            "overlays": overlays
+        }
+    except Exception as e:
+        logger.error(f"Error getting detailed status: {e}")
+        return {"connected": False, "error": str(e)}
+
+@app.get("/api/vmix/fade-duration")
+async def get_fade_duration():
+    """Get current fade duration from vMix"""
+    if not vmix_client:
+        return {"duration": 500}
+    
+    try:
+        status = vmix_client.request_status()
+        # หาค่า transition duration
+        if hasattr(vmix_client, '_status_cache'):
+            # Default 500ms
+            return {"duration": 500}
+    except:
+        pass
+    return {"duration": 500}
+    
+# ============ Input Control APIs ============
+
+@app.post("/api/vmix/quickplay")
+async def api_quickplay(input: int = 0):
+    """QuickPlay to specific input (0=Preview, -1=Program, 1,2,3...)"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    
+    if input == 0:
+        success = vmix_client.send_command("QuickPlay")
+    else:
+        success = vmix_client.quickplay_input(input)
+    
+    return {"status": "ok", "command": f"quickplay input={input}", "success": success}
+
+@app.post("/api/vmix/cut")
+async def api_cut_input(input: int = 0):
+    """Cut to specific input"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    
+    if input == 0:
+        success = vmix_client.send_command("Cut")
+    else:
+        success = vmix_client.cut_input(input)
+    
+    return {"status": "ok", "command": f"cut input={input}", "success": success}
+
+@app.post("/api/vmix/loop")
+async def api_loop_input(input: int):
+    """Toggle Loop on specific input"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.loop_input(input)
+    return {"status": "ok", "command": f"loop input={input}", "success": success}
+
+@app.post("/api/vmix/playpause")
+async def api_playpause_input(input: int):
+    """Play/Pause specific input"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.playpause_input(input)
+    return {"status": "ok", "command": f"playpause input={input}", "success": success}
+
+@app.post("/api/vmix/overlay/{overlay_num}")
+async def api_overlay_input(overlay_num: int, input: int):
+    """Send input to specific overlay (1-4)"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    if overlay_num < 1 or overlay_num > 4:
+        raise HTTPException(status_code=400, detail="Overlay number must be 1-4")
+    success = vmix_client.overlay_input(overlay_num, input)
+    return {"status": "ok", "command": f"overlay{overlay_num} input={input}", "success": success}
+
+@app.post("/api/vmix/audio/toggle")
+async def api_audio_toggle(input: int):
+    """Toggle Mute/Unmute on specific input"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.audio_toggle_input(input)
+    return {"status": "ok", "command": f"audio toggle input={input}", "success": success}
+
+# ============ Program Transport APIs ============
+
+@app.post("/api/vmix/transport/play_program")
+async def api_play_program():
+    """Play Program"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.play_program()
+    return {"status": "ok", "success": success}
+
+@app.post("/api/vmix/transport/pause_program")
+async def api_pause_program():
+    """Pause Program"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.pause_program()
+    return {"status": "ok", "success": success}
+
+@app.post("/api/vmix/transport/restart_program")
+async def api_restart_program():
+    """Restart Program"""
+    if not vmix_client:
+        raise HTTPException(status_code=503, detail="vMix client not initialized")
+    success = vmix_client.restart_program()
+    return {"status": "ok", "success": success}    
+
+if __name__ == "__main__":
+    import uvicorn
+    load_config()
+    uvicorn.run(
+        "app:app",
+        host="0.0.0.0",
+        port=config["web_port"],
+        reload=False
+    )
+

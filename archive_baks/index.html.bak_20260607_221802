@@ -1,0 +1,159 @@
+<!-- index.html - Updated Version -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>vMix Control Gateway</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <h1>🎛️ vMix Control Gateway</h1>
+            <div class="connection-status" id="connectionStatus">
+                <span class="status-dot offline"></span>
+                <span id="statusText">Connecting...</span>
+            </div>
+        </header>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="dashboard">📊 Dashboard</button>
+            <button class="tab-btn" data-tab="input-control">🎮 Input Control</button>
+            <button class="tab-btn" data-tab="settings">⚙️ Settings</button>
+        </div>
+
+        <!-- Tab 1: Dashboard -->
+        <div id="dashboard" class="tab-content active">
+            <!-- Program/Preview -->
+            <div class="program-preview">
+                <div class="preview-box">
+                    <h4>📺 PREVIEW (PVW)</h4>
+                    <div class="input-name" id="pvwInput">-</div>
+                </div>
+                <div class="program-box">
+                    <h4>🎬 PROGRAM (PGM)</h4>
+                    <div class="input-name" id="pgmInput">-</div>
+                </div>
+            </div>
+
+            <!-- Connection Status Cards -->
+            <div class="status-grid">
+                <div class="status-card">
+                    <h3>🔌 vMix Connection</h3>
+                    <div class="status-value" id="vmixConnectionStatus">Unknown</div>
+                    <div class="status-detail" id="vmixEndpoint">-</div>
+                </div>
+                <div class="status-card">
+                    <h3>🖥️ Pi3 Gateway</h3>
+                    <div class="status-value online">Running</div>
+                    <div class="status-detail" id="pi3Endpoint">Port 5050</div>
+                </div>
+            </div>
+
+            <!-- Master Control Bar -->
+            <div class="master-control">
+                <div class="control-group">
+                    <h4>🎯 Transition</h4>
+                    <div class="button-group">
+                        <button id="masterCut" class="btn-primary">✂️ CUT</button>
+                        <button id="masterFade" class="btn-primary">🌊 FADE</button>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <h4>⚡ Special</h4>
+                    <div class="button-group">
+                        <button id="masterFtb" class="btn-primary">⬛ FTB</button>
+                        <button id="masterQuickPlay" class="btn-primary">▶️ QuickPlay</button>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <h4>🎥 Recording</h4>
+                    <div class="button-group">
+                        <button id="recStart" class="btn-rec">⏺ START</button>
+                        <button id="recStop" class="btn-rec">⏹️ STOP</button>
+                        <button id="recToggle" class="btn-rec">🔄 TOGGLE</button>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <h4>📡 Streaming</h4>
+                    <div class="button-group">
+                        <button id="streamStart" class="btn-stream" disabled>🎥 START</button>
+                        <button id="streamStop" class="btn-stream" disabled>⏹️ STOP</button>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <h4>🎬 Transport (Program)</h4>
+                    <div class="button-group">
+                        <button id="transportPlay" class="btn-transport">▶️ PLAY</button>
+                        <button id="transportPause" class="btn-transport">⏸️ PAUSE</button>
+                        <button id="transportRestart" class="btn-transport">🔄 RESTART</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 2: Input Control -->
+        <div id="input-control" class="tab-content">
+            <div class="input-grid" id="inputGrid">
+                <div class="loading">Loading inputs from vMix...</div>
+            </div>
+        </div>
+
+        <!-- Tab 3: Settings -->
+        <div id="settings" class="tab-content">
+            <div class="settings-grid">
+                <!-- vMix Settings -->
+                <div class="settings-card">
+                    <h3>🎮 vMix Connection</h3>
+                    <form id="settingsForm">
+                        <div class="form-group">
+                            <label>vMix IP Address:</label>
+                            <input type="text" id="vmixIp" placeholder="192.168.1.x" required>
+                        </div>
+                        <div class="form-group">
+                            <label>vMix TCP Port:</label>
+                            <input type="number" id="vmixPort" value="8099" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Heartbeat Interval (seconds):</label>
+                            <input type="number" id="heartbeatInterval" value="2" min="1" max="10">
+                        </div>
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="autoReconnect" checked>
+                                Auto Reconnect
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <button type="submit" class="btn-primary">💾 Save Settings</button>
+                            <button type="button" id="testConnectionBtn" class="btn-secondary">🔌 Test Connection</button>
+                        </div>
+                    </form>
+                    <div class="connection-info">
+                        <div class="info-row"><span>Status:</span> <span id="settingsConnectionStatus">-</span></div>
+                        <div class="info-row"><span>vMix Endpoint:</span> <span id="settingsVmixEndpoint">-</span></div>
+                    </div>
+                </div>
+
+                <!-- Gateway Settings -->
+                <div class="settings-card">
+                    <h3>🖥️ Pi3 Gateway</h3>
+                    <div class="info-row"><span>Hostname:</span> <span id="settingsHostname">-</span></div>
+                    <div class="info-row"><span>IP Address:</span> <span id="settingsPiIp">-</span></div>
+                    <div class="info-row"><span>Web Port:</span> <span>5050</span></div>
+                    <div class="info-row"><span>Config Path:</span> <span>/home/tomtom/apps/vmix-panel/config.json</span></div>
+                    <div class="info-row"><span>Service Status:</span> <span id="serviceStatus">Running</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

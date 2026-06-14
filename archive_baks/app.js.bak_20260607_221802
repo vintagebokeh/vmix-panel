@@ -1,0 +1,473 @@
+// app.js - Complete Version with Status Indicators
+let ws = null;
+let statusInterval = null;
+
+// DOM Elements
+const pgmElement = document.getElementById('pgmInput');
+const pvwElement = document.getElementById('pvwInput');
+const vmixStatusElement = document.getElementById('vmixConnectionStatus');
+const vmixEndpointElement = document.getElementById('vmixEndpoint');
+const statusDot = document.querySelector('#connectionStatus .status-dot');
+const statusTextSpan = document.getElementById('statusText');
+
+// Initialize
+document.addEventListener('DOMContentLoaded', () => {
+    console.log('vMix Control Gateway starting...');
+    initTabs();
+    initMasterControls();
+    loadConfig();
+    loadDetailedStatus();
+    startStatusRefresh();
+    initWebSocket();
+    getPiInfo();
+});
+
+// Tab Switching
+function initTabs() {
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const tabContents = document.querySelectorAll('.tab-content');
+    
+    tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const tabId = btn.dataset.tab;
+            tabBtns.forEach(b => b.classList.remove('active'));
+            tabContents.forEach(content => content.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+            
+            if (tabId === 'input-control') {
+                loadDetailedStatus();
+            }
+        });
+    });
+}
+
+// Master Controls
+function initMasterControls() {
+    document.getElementById('masterCut')?.addEventListener('click', () => sendCommand('/api/vmix/cut', 'POST'));
+    document.getElementById('masterFade')?.addEventListener('click', () => sendCommand('/api/vmix/transition/fade', 'POST'));
+    document.getElementById('masterFtb')?.addEventListener('click', () => sendCommand('/api/vmix/ftb/toggle', 'POST'));
+    document.getElementById('masterQuickPlay')?.addEventListener('click', () => sendCommand('/api/vmix/quickplay', 'POST'));
+    
+    document.getElementById('recStart')?.addEventListener('click', () => sendCommand('/api/vmix/recording/start', 'POST'));
+    document.getElementById('recStop')?.addEventListener('click', () => sendCommand('/api/vmix/recording/stop', 'POST'));
+    document.getElementById('recToggle')?.addEventListener('click', () => sendCommand('/api/vmix/recording/toggle', 'POST'));
+    
+    document.getElementById('transportPlay')?.addEventListener('click', () => sendCommand('/api/vmix/transport/play_program', 'POST'));
+    document.getElementById('transportPause')?.addEventListener('click', () => sendCommand('/api/vmix/transport/pause_program', 'POST'));
+    document.getElementById('transportRestart')?.addEventListener('click', () => sendCommand('/api/vmix/transport/restart_program', 'POST'));
+}
+
+// Send API Command
+async function sendCommand(endpoint, method = 'POST', body = null) {
+    try {
+        const options = { method, headers: { 'Content-Type': 'application/json' } };
+        if (body) options.body = JSON.stringify(body);
+        const response = await fetch(endpoint, options);
+        const result = await response.json();
+        if (response.ok) {
+            showToast('Command sent', 'success');
+        } else {
+            showToast('Command failed: ' + (result.detail || 'Error'), 'error');
+        }
+        return result;
+    } catch (error) {
+        showToast('Network error', 'error');
+        console.error(error);
+    }
+}
+
+// Load Detailed Status
+async function loadDetailedStatus() {
+    try {
+        const response = await fetch('/api/status/detailed');
+        const data = await response.json();
+        
+        updateConnectionUI(data.connected);
+        
+        // Update Settings connection info
+        const settingsConnStatus = document.getElementById('settingsConnectionStatus');
+        const settingsVmixEndpoint = document.getElementById('settingsVmixEndpoint');
+        if (settingsConnStatus) {
+            settingsConnStatus.textContent = data.connected ? 'Connected' : 'Disconnected';
+            settingsConnStatus.style.color = data.connected ? '#00ff00' : '#ff4444';
+        }
+        
+        if (data.connected) {
+            if (pgmElement) pgmElement.textContent = data.program || `Input ${data.program_number}`;
+            if (pvwElement) pvwElement.textContent = data.preview || `Input ${data.preview_number}`;
+            if (settingsVmixEndpoint && data.vmix_ip) {
+                settingsVmixEndpoint.textContent = `${data.vmix_ip || '192.168.1.30'}:8099`;
+            }
+            
+            if (data.inputs && data.inputs.length) {
+                renderInputCards(data.inputs, data.program_number, data.preview_number, data);
+            }
+        } else {
+            if (pgmElement) pgmElement.textContent = '-';
+            if (pvwElement) pvwElement.textContent = '-';
+            const grid = document.getElementById('inputGrid');
+            if (grid) grid.innerHTML = '<div class="loading">Disconnected from vMix</div>';
+        }
+    } catch (error) {
+        console.error('Failed to load status:', error);
+        updateConnectionUI(false);
+    }
+}
+
+// Render Input Cards with improved status colors
+function renderInputCards(inputs, pgmNumber, pvwNumber, fullData) {
+	const hasAudio = input.volume !== undefined && input.title !== 'Colour Bars' && !input.title.includes('Colour');
+	const isMuted = input.muted === true;
+
+	let audioClass = '';
+	let audioIcon = '';
+	let audioDisabled = false;
+
+	if (!hasAudio) {
+		audioClass = 'no-audio';
+		audioIcon = '🔇 No Audio';
+		audioDisabled = true;
+	} else if (isMuted) {
+		audioClass = 'muted';
+		audioIcon = '🔇 Muted';
+		audioDisabled = false;
+	} else {
+		audioClass = 'active';
+		audioIcon = '🔊 Active';
+		audioDisabled = false;
+	}
+
+    const grid = document.getElementById('inputGrid');
+    if (!grid) return;
+    
+    if (!inputs || inputs.length === 0) {
+        grid.innerHTML = '<div class="loading">No inputs found</div>';
+        return;
+    }
+    
+    // Get overlay status if available
+    const overlays = fullData?.overlays || {};
+    
+    grid.innerHTML = inputs.map(input => {
+        const isPgm = String(input.number) === String(pgmNumber);
+        const isPvw = String(input.number) === String(pvwNumber);
+        
+        // กำหนดสถานะและสี
+        let statusClass = 'idle';
+        let statusText = 'IDLE';
+        let statusColor = '';
+        
+        if (isPgm) {
+            statusClass = 'pgm';
+            statusText = 'PGM';
+            statusColor = '#ff0000';
+        } else if (isPvw) {
+            statusClass = 'pvw';
+            statusText = 'PVW';
+            statusColor = '#00ff00';
+        } else if (input.state === 'Paused') {
+            statusClass = 'que';
+            statusText = 'QUE';
+            statusColor = '#ff8800';  // สีส้ม
+        } else {
+            statusClass = 'idle';
+            statusText = 'IDLE';
+            statusColor = '#666';
+        }
+        
+        // ตรวจสอบว่าเป็น Color Bars หรือไม่มีเสียง
+        const isColorBars = input.title === 'Colour Bars' || input.title.includes('Colour');
+        const hasAudio = input.volume !== undefined && !isColorBars;
+        
+        // Play/Pause State
+        const isPlaying = input.state === 'Running';
+        const playPauseIcon = isPlaying ? '⏸️' : '▶️';
+        const playPauseText = isPlaying ? 'Pause' : 'Play';
+        
+        // Loop State
+        const isLoop = input.loop === 'True' || false;
+        const loopClass = isLoop ? 'active' : '';
+        const loopIcon = isLoop ? '🔁 ON' : '🔁 OFF';
+        
+        // Audio Mute State (เฉพาะที่มีเสียง)
+        const isMuted = input.muted === true;
+        const audioClass = isMuted ? 'muted' : '';
+        const audioIcon = isMuted ? '🔇 Muted' : '🔊 Active';
+        const audioDisabled = !hasAudio ? 'disabled' : '';
+        
+        // Overlay States
+        const overlayStatus = [];
+        for (let i = 1; i <= 4; i++) {
+            if (overlays[i] && String(overlays[i]) === String(input.number)) {
+                overlayStatus.push(`OV${i}`);
+            }
+        }
+        const overlayBadge = overlayStatus.length > 0 ? ` | 📺 ${overlayStatus.join(',')}` : '';
+        
+        return `
+            <div class="input-card ${statusClass}" data-id="${input.number}" style="border-top: 3px solid ${statusColor};">
+                <div class="card-header">
+                    <span class="input-number">${input.number}</span>
+                    <span class="input-title" title="${input.title}">${input.shortTitle || input.title}</span>
+                    <div>
+                        <span class="status-badge ${statusClass}" style="background:${statusColor};">${statusText}</span>
+                        <button class="btn-close" data-id="${input.number}">✖</button>
+                    </div>
+                </div>
+                <div class="video-placeholder">
+                    🎥 Input ${input.number}
+                    <span class="state-indicator" style="margin-left:8px;">${input.state}</span>
+                </div>
+                <div class="card-row">
+                    <button class="btn-quickplay" data-id="${input.number}">QuickPlay</button>
+                    <button class="btn-cut" data-id="${input.number}">Cut</button>
+                    <button class="btn-loop ${loopClass}" data-id="${input.number}">${loopIcon}</button>
+                    <button class="btn-playpause" data-id="${input.number}">${playPauseIcon} ${playPauseText}</button>
+                </div>
+                <div class="card-row">
+                    <button class="btn-ov1" data-id="${input.number}">OV1</button>
+                    <button class="btn-ov2" data-id="${input.number}">OV2</button>
+                    <button class="btn-ov3" data-id="${input.number}">OV3</button>
+                    <button class="btn-ov4" data-id="${input.number}">OV4</button>
+                </div>
+                <div class="card-row">
+                    <button class="btn-audio ${audioClass}" data-id="${input.number}" ${audioDisabled}>${audioIcon}</button>
+                </div>
+                <div class="card-row" style="font-size:0.65rem; color:#666; justify-content:center;">
+                    ${isLoop ? '🔁 Loop' : '⏹️ Loop Off'} | ${isPlaying ? '▶️ Playing' : '⏸️ ' + input.state}${overlayBadge}
+                    ${!hasAudio ? ' | 🔇 No Audio' : ''}
+                </div>
+            </div>
+        `;
+    }).join('');
+    
+    attachCardEvents();
+}
+
+// Attach events to dynamic card buttons
+function attachCardEvents() {
+    document.querySelectorAll('.btn-quickplay').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            sendCommand(`/api/vmix/quickplay?input=${id}`, 'POST');
+        });
+    });
+    
+    document.querySelectorAll('.btn-cut').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            sendCommand(`/api/vmix/cut?input=${id}`, 'POST');
+        });
+    });
+    
+    document.querySelectorAll('.btn-loop').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            sendCommand(`/api/vmix/loop?input=${id}`, 'POST');
+            setTimeout(() => loadDetailedStatus(), 500);
+        });
+    });
+    
+    document.querySelectorAll('.btn-playpause').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            sendCommand(`/api/vmix/playpause?input=${id}`, 'POST');
+            setTimeout(() => loadDetailedStatus(), 500);
+        });
+    });
+    
+    document.querySelectorAll('.btn-ov1').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            sendCommand(`/api/vmix/overlay/1?input=${id}`, 'POST');
+            setTimeout(() => loadDetailedStatus(), 500);
+        });
+    });
+    
+    document.querySelectorAll('.btn-ov2').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            sendCommand(`/api/vmix/overlay/2?input=${id}`, 'POST');
+            setTimeout(() => loadDetailedStatus(), 500);
+        });
+    });
+    
+    document.querySelectorAll('.btn-ov3').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            sendCommand(`/api/vmix/overlay/3?input=${id}`, 'POST');
+            setTimeout(() => loadDetailedStatus(), 500);
+        });
+    });
+    
+    document.querySelectorAll('.btn-ov4').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            sendCommand(`/api/vmix/overlay/4?input=${id}`, 'POST');
+            setTimeout(() => loadDetailedStatus(), 500);
+        });
+    });
+    
+    document.querySelectorAll('.btn-audio').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            sendCommand(`/api/vmix/audio/toggle?input=${id}`, 'POST');
+            setTimeout(() => loadDetailedStatus(), 500);
+        });
+    });
+    
+    document.querySelectorAll('.btn-close').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            showToast(`Close Input ${id} - Feature coming soon`, 'info');
+        });
+    });
+}
+
+// Auto refresh every 2 seconds
+function startStatusRefresh() {
+    if (statusInterval) clearInterval(statusInterval);
+    statusInterval = setInterval(() => {
+        loadDetailedStatus();
+    }, 2000);
+}
+
+// Load Configuration
+async function loadConfig() {
+    try {
+        const response = await fetch('/api/config');
+        const config = await response.json();
+        
+        const ipInput = document.getElementById('vmixIp');
+        const portInput = document.getElementById('vmixPort');
+        const heartbeatInput = document.getElementById('heartbeatInterval');
+        const autoReconnectCheck = document.getElementById('autoReconnect');
+        
+        if (ipInput) ipInput.value = config.vmix_ip;
+        if (portInput) portInput.value = config.vmix_port;
+        if (heartbeatInput) heartbeatInput.value = config.heartbeat_interval;
+        if (autoReconnectCheck) autoReconnectCheck.checked = config.auto_reconnect;
+        
+        const settingsVmixEndpoint = document.getElementById('settingsVmixEndpoint');
+        if (settingsVmixEndpoint) settingsVmixEndpoint.textContent = `${config.vmix_ip}:${config.vmix_port}`;
+    } catch (error) {
+        console.error('Failed to load config:', error);
+    }
+}
+
+// Save Settings
+async function saveSettings(e) {
+    if (e) e.preventDefault();
+    
+    const settings = {
+        ip: document.getElementById('vmixIp').value,
+        port: parseInt(document.getElementById('vmixPort').value),
+        heartbeat_interval: parseInt(document.getElementById('heartbeatInterval').value),
+        auto_reconnect: document.getElementById('autoReconnect').checked
+    };
+    
+    try {
+        const response = await fetch('/api/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(settings)
+        });
+        const result = await response.json();
+        showToast('Settings saved! Reconnecting...', 'success');
+        setTimeout(() => loadDetailedStatus(), 1000);
+    } catch (error) {
+        showToast('Failed to save settings', 'error');
+    }
+}
+
+// Test Connection
+async function testConnection() {
+    showToast('Testing connection...', 'info');
+    try {
+        const response = await fetch('/api/test-connection', { method: 'POST' });
+        const result = await response.json();
+        if (result.connected) {
+            showToast(`Connected to vMix at ${result.host}:${result.port}`, 'success');
+            loadDetailedStatus();
+        } else {
+            showToast('Connection failed', 'error');
+        }
+    } catch (error) {
+        showToast('Connection test error', 'error');
+    }
+}
+
+// WebSocket
+function initWebSocket() {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    
+    ws = new WebSocket(wsUrl);
+    ws.onopen = () => { console.log('WebSocket connected'); };
+    ws.onmessage = (event) => {
+        try {
+            const data = JSON.parse(event.data);
+            if (data.type === 'connection_status') updateConnectionUI(data.connected);
+        } catch(e) { console.error(e); }
+    };
+    ws.onclose = () => { setTimeout(initWebSocket, 3000); };
+    ws.onerror = (error) => { console.error('WebSocket error:', error); updateConnectionUI(false); };
+}
+
+function updateConnectionUI(connected) {
+    if (connected) {
+        if (statusDot) statusDot.className = 'status-dot online';
+        if (statusTextSpan) statusTextSpan.textContent = 'Connected to vMix';
+        if (vmixStatusElement) {
+            vmixStatusElement.textContent = 'Connected';
+            vmixStatusElement.className = 'status-value online';
+        }
+        fetch('/api/config').then(res => res.json()).then(config => {
+            if (vmixEndpointElement) vmixEndpointElement.textContent = `${config.vmix_ip}:${config.vmix_port}`;
+        }).catch(e => console.error(e));
+    } else {
+        if (statusDot) statusDot.className = 'status-dot offline';
+        if (statusTextSpan) statusTextSpan.textContent = 'Disconnected';
+        if (vmixStatusElement) {
+            vmixStatusElement.textContent = 'Disconnected';
+            vmixStatusElement.className = 'status-value offline';
+        }
+        if (vmixEndpointElement) vmixEndpointElement.textContent = '-';
+        if (pgmElement) pgmElement.textContent = '-';
+        if (pvwElement) pvwElement.textContent = '-';
+    }
+}
+
+// Get Pi Info
+async function getPiInfo() {
+    const hostname = window.location.hostname;
+    const settingsHostname = document.getElementById('settingsHostname');
+    const settingsPiIp = document.getElementById('settingsPiIp');
+    
+    if (settingsHostname) settingsHostname.textContent = hostname;
+    
+    const ipMatch = hostname.match(/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/);
+    if (settingsPiIp) settingsPiIp.textContent = ipMatch ? hostname : hostname + ' (mDNS)';
+}
+
+// Show Toast
+function showToast(message, type = 'info') {
+    console.log(`[${type}] ${message}`);
+    let toast = document.getElementById('toast');
+    if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'toast';
+        toast.style.cssText = 'position:fixed;bottom:20px;right:20px;padding:12px 20px;border-radius:8px;color:white;font-size:0.9rem;z-index:1000;';
+        document.body.appendChild(toast);
+    }
+    const colors = { success: '#4caf50', error: '#f44336', info: '#2196f3', warning: '#ff9800' };
+    toast.style.backgroundColor = colors[type] || colors.info;
+    toast.textContent = message;
+    toast.style.display = 'block';
+    setTimeout(() => { toast.style.display = 'none'; }, 3000);
+}
+
+// Attach form event
+document.getElementById('settingsForm')?.addEventListener('submit', saveSettings);
+document.getElementById('testConnectionBtn')?.addEventListener('click', testConnection);
